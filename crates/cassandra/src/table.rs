@@ -84,7 +84,7 @@ impl CassandraTable {
     pub(crate) fn plan_scan(
         &self,
         state: &dyn Session,
-        projection: Option<&Vec<usize>>,
+        projection: Option<&[usize]>,
         filters: &[Expr],
         limit: Option<usize>,
     ) -> DataFusionResult<Arc<dyn ExecutionPlan>> {
@@ -110,7 +110,7 @@ impl CassandraTable {
 
         // Scan the projected columns, then the other columns the predicate needs
         let mut scan_projection: Vec<usize> = match projection {
-            Some(projection) => projection.clone(),
+            Some(projection) => projection.to_vec(),
             None => (0..self.schema.fields().len()).collect(),
         };
         let output_projection: Vec<usize> = (0..scan_projection.len()).collect();
@@ -172,7 +172,7 @@ impl datafusion::catalog::TableProvider for CassandraTable {
     async fn scan(
         &self,
         state: &dyn Session,
-        projection: Option<&Vec<usize>>,
+        projection: Option<&[usize]>,
         filters: &[Expr],
         limit: Option<usize>,
     ) -> DataFusionResult<Arc<dyn ExecutionPlan>> {
@@ -204,7 +204,7 @@ impl CassandraExec {
         table_reference: TableReference,
         pool: Arc<CassandraConnectionPool>,
         schema: &SchemaRef,
-        projection: Option<&Vec<usize>>,
+        projection: Option<&[usize]>,
         relations: Vec<String>,
         limit: Option<usize>,
     ) -> DataFusionResult<Self> {

@@ -33,13 +33,13 @@ adbc_driver_manager = { version = "0.25" }
 arrow = "60.2.0"
 arrow-array = { version = "60.2.0" }
 arrow-flight = { version = "60.2.0", features = [
-    "flight-sql-experimental",
+    "flight-sql",
     "tls-ring",
 ] }
 arrow-ipc = { version = "60.2.0" }
 arrow-schema = { version = "60.2.0", features = ["serde"] }
 arrow-json = "60.2.0"
-arrow-odbc = { version = "25.3" }
+arrow-odbc = { version = "27.1.0" }
 async-stream = { version = "0.3" }
 async-trait = { version = "0.1" }
 bb8 = { version = "0.9" }

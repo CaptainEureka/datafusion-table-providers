@@ -10,7 +10,7 @@ use crate::sql::db_connection_pool::{
     DbConnectionPool,
 };
 use async_trait::async_trait;
-use datafusion::common::tree_node::TreeNodeRecursion;
+use datafusion::{common::tree_node::TreeNodeRecursion, logical_expr::{TableScan, TableScanBuilder}};
 use datafusion::physical_expr::PhysicalExpr;
 use datafusion::physical_plan::ChildrenPropertiesMode;
 use datafusion::physical_plan::ReplaceChildrenOptions;
@@ -129,7 +129,7 @@ impl<T, P> SqlTable<T, P> {
 
     pub fn scan_to_sql(
         &self,
-        projection: Option<&Vec<usize>>,
+        projection: Option<&[usize]>,
         filters: &[Expr],
         limit: Option<usize>,
     ) -> DataFusionResult<String> {
@@ -143,24 +143,19 @@ impl<T, P> SqlTable<T, P> {
 
     fn create_logical_plan(
         &self,
-        projection: Option<&Vec<usize>>,
+        projection: Option<&[usize]>,
         filters: &[Expr],
         limit: Option<usize>,
     ) -> DataFusionResult<LogicalPlan> {
         let table_source = LogicalTableSource::new(self.schema());
-        LogicalPlanBuilder::scan_with_filters(
-            self.table_reference.clone(),
-            Arc::new(table_source),
-            projection.cloned(),
-            filters.to_vec(),
-        )?
-        .limit(0, limit)?
-        .build()
+        let scan: TableScan = TableScanBuilder::new(self.table_reference.clone(), Arc::new(table_source)).with_projection(projection.map(|p| p.to_vec())).with_filters(filters.to_vec()).with_fetch(limit).build()?;
+        let builder = LogicalPlanBuilder::table_scan(scan)?;
+        builder.build()
     }
 
     fn create_physical_plan(
         &self,
-        projection: Option<&Vec<usize>>,
+        projection: Option<&[usize]>,
         sql: String,
     ) -> DataFusionResult<Arc<dyn ExecutionPlan>> {
         Ok(Arc::new(SqlExec::new(
@@ -244,7 +239,7 @@ impl<T, P> TableProvider for SqlTable<T, P> {
     async fn scan(
         &self,
         _state: &dyn Session,
-        projection: Option<&Vec<usize>>,
+        projection: Option<&[usize]>,
         filters: &[Expr],
         limit: Option<usize>,
     ) -> DataFusionResult<Arc<dyn ExecutionPlan>> {
@@ -282,7 +277,7 @@ static ONE_COLUMN_SCHEMA: LazyLock<SchemaRef> =
 
 pub fn project_schema_safe(
     schema: &SchemaRef,
-    projection: Option<&Vec<usize>>,
+    projection: Option<&[usize]>,
 ) -> DataFusionResult<SchemaRef> {
     let schema = match projection {
         Some(columns) => {
@@ -322,7 +317,7 @@ impl<T, P> Clone for SqlExec<T, P> {
 
 impl<T, P> SqlExec<T, P> {
     pub fn new(
-        projection: Option<&Vec<usize>>,
+        projection: Option<&[usize]>,
         schema: &SchemaRef,
         pool: Arc<dyn DbConnectionPool<T, P> + Send + Sync>,
         sql: String,
